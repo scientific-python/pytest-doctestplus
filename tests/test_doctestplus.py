@@ -897,6 +897,37 @@ def test_doctest_subpackage_requires(subpackage_requires_testdir, caplog):
     assert caplog.text == ''
 
 
+@pytest.mark.parametrize("explicit_files", [False, True])
+def test_doctest_subpackage_requires_rst(testdir, explicit_files):
+    testdir.makeini(
+        """
+        [pytest]
+        doctest_subpackage_requires =
+            optional.rst = nonexistent_doctest_package
+        """
+    )
+    optional = testdir.makefile(".rst", optional=dedent("""
+        .. testsetup::
+
+            >>> import nonexistent_doctest_package
+
+        Example::
+
+            >>> 1 + 1
+            2
+
+        .. testcleanup::
+
+            >>> del nonexistent_doctest_package
+    """))
+    required = testdir.makefile(".rst", required=">>> 1 + 1\n2")
+    paths = (optional, required) if explicit_files else (testdir.tmpdir,)
+
+    reprec = testdir.inline_run(*paths, "--doctest-plus", "--doctest-glob=*.rst")
+    reprec.assertoutcome(passed=1, skipped=int(explicit_files))
+    assert reprec.listoutcomes()[0][0].location[0] == "required.rst"
+
+
 @pytest.mark.parametrize(('import_mode', 'expected'), [
     pytest.param('append', dict(failed=1), id="append"),
     pytest.param('prepend', dict(failed=1), id="prepend"),

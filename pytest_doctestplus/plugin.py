@@ -201,6 +201,34 @@ def _is_numpy_ufunc(method):
     return isinstance(method, np.ufunc)
 
 
+def _has_missing_requirements(config, matches):
+    for option in config.getini("doctest_subpackage_requires"):
+        pattern, required = option.split('=', 1)
+        if matches(pattern.strip()) and not DocTestFinderPlus.check_required_modules(
+            required.strip().split(';')
+        ):
+            return True
+    return False
+
+
+def _skip_explicit_file_with_missing_requirements(collector):
+    # Pytest bypasses pytest_ignore_collect for an explicitly selected file.
+    if not collector.session.isinitpath(collector.path):
+        return
+
+    if PYTEST_GE_8_0:
+        from _pytest.pathlib import fnmatch_ex
+
+        def matches(pattern):
+            return fnmatch_ex(pattern, collector.path)
+    else:
+        def matches(pattern):
+            return collector.fspath.check(fnmatch=pattern)
+
+    if _has_missing_requirements(collector.config, matches):
+        pytest.skip("doctest_subpackage_requires dependencies are not available")
+
+
 def pytest_configure(config):
     doctest_plugin = config.pluginmanager.getplugin("doctest")
     if not hasattr(config.option, "doctestmodules"):
@@ -255,6 +283,7 @@ def pytest_configure(config):
 
             if filepath in ("setup.py", "__main__.py"):
                 return
+            _skip_explicit_file_with_missing_requirements(self)
             try:
                 from _pytest.pathlib import import_path
                 mode = self.config.getoption("importmode")
@@ -330,6 +359,7 @@ def pytest_configure(config):
         obj = None
 
         def collect(self):
+            _skip_explicit_file_with_missing_requirements(self)
             fspath = self.path
             filepath = self.path.name
 
@@ -581,13 +611,10 @@ class DoctestPlus:
                     self._ignore_paths.append(collection_path)
                     break
 
-            for option in config.getini("doctest_subpackage_requires"):
-                subpackage_pattern, required = option.split('=', 1)
-                if fnmatch_ex(subpackage_pattern.strip(), collection_path):
-                    required = required.strip().split(';')
-                    if not DocTestFinderPlus.check_required_modules(required):
-                        self._ignore_paths.append(collection_path)
-                        break
+            if _has_missing_requirements(
+                config, lambda pattern: fnmatch_ex(pattern, collection_path)
+            ):
+                self._ignore_paths.append(collection_path)
 
             # Let other plugins decide the outcome.
             return None
@@ -705,13 +732,8 @@ class DoctestPlus:
                     self._ignore_paths.append(path)
                     break
 
-            for option in config.getini("doctest_subpackage_requires"):
-                subpackage_pattern, required = option.split('=', 1)
-                if path.check(fnmatch=subpackage_pattern.strip()):
-                    required = required.strip().split(';')
-                    if not DocTestFinderPlus.check_required_modules(required):
-                        self._ignore_paths.append(path)
-                        break
+            if _has_missing_requirements(config, lambda pattern: path.check(fnmatch=pattern)):
+                self._ignore_paths.append(path)
 
             # Let other plugins decide the outcome.
             return None

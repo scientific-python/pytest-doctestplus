@@ -1,7 +1,8 @@
 1.8.0 (unreleased)
 ==================
 
-- No changes yet.
+- Honor ``doctest_subpackage_requires`` for explicitly selected files, including
+  documentation containing ``testsetup`` and ``testcleanup`` blocks. [#301]
 
 1.7.1 (2026-01-26)
 ==================
