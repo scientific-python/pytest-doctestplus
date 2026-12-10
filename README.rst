@@ -91,6 +91,17 @@ This means that configuring ``testpaths`` and ``norecursedirs`` in
 that should be ignored by ``pytest-doctestplus`` but do not need to be ignored
 by other ``pytest`` features.
 
+For example, add the following to ``pyproject.toml`` to enable the plugin
+and skip doctests in an ``io/_plugins`` directory under your package.
+
+.. code-block:: toml
+
+    [tool.pytest.ini_options]
+    doctest_plus = "enabled"
+    doctest_norecursedirs = ["*/io/_plugins"]
+
+Ordinary pytest tests in that directory are still collected.
+
 Using ``pytest``'s built-in ``--doctest-modules`` option will override the
 behavior of this plugin, even if ``doctest_plus = enabled`` in ``setup.cfg``,
 and will cause the default doctest plugin to be used. However, if for some
