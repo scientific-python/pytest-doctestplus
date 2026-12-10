@@ -1540,6 +1540,29 @@ def test_generate_diff_multiline(testdir, capsys):
     assert result == original_fixed
 
 
+@pytest.mark.parametrize("directive", ["IGNORE_WARNINGS", "SHOW_WARNINGS"])
+def test_generate_diff_with_warning_directive(testdir, capsys, directive):
+    example = testdir.makefile(".rst", example=dedent(f"""
+        Example.
+
+            >>> for n in range(2):  # doctest: +{directive}
+            ...     print(n)
+            old output
+
+        Paragraph after the doctest.
+    """))
+    original = example.read_text("utf-8")
+    expected = original.replace("    old output", "    0\n    1")
+
+    testdir.inline_run(example, "--doctest-glob=*.rst", "--doctest-plus-generate-diff")
+    diff = capsys.readouterr().out
+    assert "-    old output\n+    0\n+    1\n" in diff
+    assert example.read_text("utf-8") == original
+
+    testdir.inline_run(example, "--doctest-glob=*.rst", "--doctest-plus-generate-diff=overwrite")
+    assert example.read_text("utf-8") == expected
+
+
 def test_skip_module_variable(testdir):
     p = testdir.makepyfile("""
         __doctest_skip__ = ["f"]
