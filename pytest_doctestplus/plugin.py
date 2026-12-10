@@ -297,14 +297,12 @@ def pytest_configure(config):
                         # If warnings are to be ignored we need to catch them by
                         # wrapping the source in a context manager.
                         elif example.options.get(IGNORE_WARNINGS, False):
-                            example.source = ("with _doctestplus_ignore_all_warnings():\n"
-                                              + indent(example.source, '    '))
+                            _wrap_example_with_context(example, "_doctestplus_ignore_all_warnings")
                             ignore_warnings_context_needed = True
 
                         # Same for SHOW_WARNINGS
                         elif example.options.get(SHOW_WARNINGS, False):
-                            example.source = ("with _doctestplus_show_all_warnings():\n"
-                                              + indent(example.source, '    '))
+                            _wrap_example_with_context(example, "_doctestplus_show_all_warnings")
                             show_warnings_context_needed = True
 
                     # We insert the definition of the context manager to ignore
@@ -491,14 +489,12 @@ def pytest_configure(config):
                     # If warnings are to be ignored we need to catch them by
                     # wrapping the source in a context manager.
                     elif entry.options.get(IGNORE_WARNINGS, False):
-                        entry.source = ("with _doctestplus_ignore_all_warnings():\n"
-                                        + indent(entry.source, '    '))
+                        _wrap_example_with_context(entry, "_doctestplus_ignore_all_warnings")
                         ignore_warnings_context_needed = True
 
                     # Same to show warnings
                     elif entry.options.get(SHOW_WARNINGS, False):
-                        entry.source = ("with _doctestplus_show_all_warnings():\n"
-                                        + indent(entry.source, '    '))
+                        _wrap_example_with_context(entry, "_doctestplus_show_all_warnings")
                         show_warnings_context_needed = True
 
             # We insert the definition of the context manager to ignore
@@ -909,6 +905,12 @@ class DocTestFinderPlus(doctest.DocTestFinder):
         test.examples.insert(0, module_check)
 
 
+def _wrap_example_with_context(example, context):
+    # Diff generation needs the source lines as they appear in the original file.
+    example._doctestplus_original_source = example.source
+    example.source = f"with {context}():\n" + indent(example.source, "    ")
+
+
 def write_modified_file(fname, new_fname, changes, encoding=None):
     # Sort in reversed order to edit the lines:
     bad_tests = []
@@ -1071,8 +1073,9 @@ class DebugRunnerPlus(doctest.DebugRunner):
         if example.want == got:
             return
 
+        source = getattr(example, "_doctestplus_original_source", example.source)
         info = dict(use=use, name=test.name, filename=test.filename,
-                    source=example.source, nindent=example.indent,
+                    source=source, nindent=example.indent,
                     want=example.want, got=got, test_lineno=test.lineno,
                     example_lineno=example.lineno)
         doctestplus_diffhook(info=info)
